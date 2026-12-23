@@ -43,16 +43,16 @@ export function buildEarth() {
   parts.push(
     P(
       'Crust',
-      'Rocky outer skin: 5-10 km thick under oceans, 30-70 km under continents. It is broken into tectonic plates (shown here as 8 simple pieces) and drawn thicker than real so you can see it.',
+      'Rocky outer skin: 5-10 km thick under oceans, 30-70 km under continents. It is broken into tectonic plates (shown here as 8 simple pieces) and drawn about six times thicker than its real thickness.',
       '#d9b38c',
       plates.map((c, k) => I(c, plateDir(k))),
     ),
   );
 
   parts.push(layer('Upper mantle', 'From the base of the crust down to 410 km. Its rigid top joins the crust as the lithosphere; below it, the softer asthenosphere flows slowly and lets the plates move.', '#ffb347', KM(410), CRUST_IN, 5000, 700, 1.35, 20));
-  parts.push(layer('Transition zone', '410-660 km deep. Pressure squeezes mantle minerals into denser crystal forms, which may hold large amounts of water locked inside the rock.', '#ff8c42', KM(660), KM(410), 4200, 600, 1.05, 160));
+  parts.push(layer('Transition zone', '410-660 km deep. Mantle minerals change to denser crystal forms under pressure, and these may hold large amounts of water.', '#ff8c42', KM(660), KM(410), 4200, 600, 1.05, 160));
   parts.push(layer('Lower mantle', '660-2,890 km deep and over half of Earth\'s volume. Hot, solid rock that creeps very slowly, helping drive plate motion.', '#e8553a', KM(2890), KM(660), 6500, 1100, 0.75, -30));
-  parts.push(layer('Outer core', '2,890-5,150 km deep. Liquid iron and nickel whose swirling flow generates Earth\'s magnetic field.', '#ffd23f', KM(5150), KM(2890), 4200, 800, 0.38, 200));
+  parts.push(layer('Outer core', '2,890-5,150 km deep. Liquid iron and nickel whose flow generates Earth\'s magnetic field.', '#ffd23f', KM(5150), KM(2890), 4200, 800, 0.38, 200));
 
   // Inner core: a solid ball, so fill the volume rather than just the surface
   const inner = new Cloud();
@@ -62,7 +62,7 @@ export function buildEarth() {
     const r = rIc * (i % 3 ? 1 : Math.cbrt(rand()));
     inner.add(x * r, y * r, z * r);
   }
-  parts.push(P('Inner core', 'From 5,150 km down to the centre at 6,371 km. Solid iron and nickel at roughly 5,000-6,000 °C, kept solid by enormous pressure.', '#fff3b0', [I(inner, [0, 0, 0], [0, rIc * 0.6, 0])]));
+  parts.push(P('Inner core', 'From 5,150 km down to the centre at 6,371 km. Solid iron and nickel at roughly 5,000-6,000 °C, kept solid by the pressure.', '#fff3b0', [I(inner, [0, 0, 0], [0, rIc * 0.6, 0])]));
 
   return parts;
 }

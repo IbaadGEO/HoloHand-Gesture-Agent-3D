@@ -15,7 +15,7 @@ const THEMES = {
 const x = (v) => 290 + v * 5;
 for (const [name, c] of Object.entries(THEMES)) {
   const out = [`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 560" font-family="-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="21"><rect width="1200" height="560" rx="6" fill="${c.bg}"/>`,
-    `<g fill="${c.soft}"><text x="30" y="46">How often the app recognised each gesture</text><text x="850" y="46">What changed</text>`];
+    `<g fill="${c.soft}"><text x="30" y="46">Recognition rate by gesture</text><text x="850" y="46">Change</text>`];
   for (const t of [0, 50, 100]) out.push(`<path d="M${x(t)} 70V500" stroke="${c.line}"/><text x="${x(t)}" y="532" text-anchor="middle" font-size="18">${t}%</text>`);
   out.push('</g>');
   STEPS.forEach(([step, a, b, fix], i) => {

@@ -1,80 +1,49 @@
+<div align="center">
+
 # HoloHand: Earth Science Edition
 
-You control these 3D models by moving your hands in front of a webcam. When I first tested it properly, pointing worked 0% of the time. This is the notebook of how I found out why, what I changed and what I added.
+**Hand-gesture control of exploded 3D models in the browser, with measured recognition accuracy and an Earth's Interior model**
 
-<a href="https://holohand-earth.vercel.app"><img src="docs/media/earth.webp" width="100%" alt="The Earth's Interior model: the closed globe opens so the mantle and core halves separate and the crust pieces fly outward, the view rotates, and clicking a layer shows the upper mantle's description in the side panel"></a>
+[![Live app](https://img.shields.io/badge/live_app-holohand--earth.vercel.app-1971c2?style=flat-square)](https://holohand-earth.vercel.app) [![Original: Tuba Khan](https://img.shields.io/badge/original-Tuba_Khan-2f9e44?style=flat-square)](https://github.com/tubakhxn/HoloHand-Gesture-Agent-3D) [![Code: MIT](https://img.shields.io/badge/code-MIT-868e96?style=flat-square)](LICENSE)
 
-**[Try it live](https://holohand-earth.vercel.app)** in Chrome or Edge. Your camera video never leaves your device ([how that's enforced](#your-camera-stays-yours)).
+<a href="https://holohand-earth.vercel.app"><img src="docs/media/earth.webp" width="100%" alt="The Earth's Interior model: the closed globe opens so the mantle and core halves separate and the crust pieces move outward, the view rotates, and clicking a layer shows the upper mantle's description in the side panel"></a>
 
-The idea, the renderer, the original four models and the app design are **[Tuba Khan's](https://github.com/tubakhxn)**, from [HoloHand](https://github.com/tubakhxn/HoloHand-Gesture-Agent-3D). This fork is kept by [Ibaad Sidik](https://github.com/IbaadGEO). I measured how well the gestures worked, fixed what the measurements showed, built a test mode and added the Earth.
+<sub>The Earth's Interior model, added in this fork.</sub>
+
+**[Open the app](https://holohand-earth.vercel.app)** · [Results](#main-results) · [Recognition](#gesture-recognition) · [Changes](#changes-to-the-gesture-engine) · [Earth model](#earths-interior-model) · [Camera privacy](#camera-privacy) · [References](#references)
+
+</div>
+
+This is a fork of [HoloHand](https://github.com/tubakhxn/HoloHand-Gesture-Agent-3D) by **[Tuba Khan](https://github.com/tubakhxn)**, who created the idea, the renderer, the original four models and the app design. In this fork, [Ibaad Sidik](https://github.com/IbaadGEO) measured gesture recognition, corrected the errors found, built a guided test mode and added the Earth model. Hand landmarks come from MediaPipe (Zhang et al., 2020).
+
+## Main results
+
+- Recognition of pointing rose from 0% to 100% with the hand still, and to 95% while sweeping across parts.
+- Pinch and drag rose from 0% to 97%.
+- False gestures on a relaxed hand fell from 25% to 5%.
+- Unwanted highlight changes fell from between 1.5 and 2.8 per second to 0.12 or fewer on all four original models.
+- The latest guided test passed all nine steps. Three of the nine full runs did so.
+
+These figures are from one person, one webcam and one room. Other hands and lighting may need different thresholds.
+
+## Gesture recognition
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/media/recognition-dark.svg">
   <img src="docs/media/recognition-light.svg" width="100%" alt="Dot chart of recognition in the first guided test and in run 2: pointing held still 0 to 100%, pinch and drag 0 to 97%, pointing while sweeping 0 to 95%, move 20 to 99%, fist 90 to 100%, open palm 80 to 85%, peace sign 100% both times, two hands 84 to 83%.">
 </picture>
 
-A relaxed hand, which should count as no gesture, was misread 25% of the time in the first test and 5% in run 2. The first test already included my first round of fixes, so the original app is only covered by the recording in entry 1. There were seven more runs after this one, and [some went worse](#every-full-run-good-and-bad). This is one person, one webcam and one room, so other hands and lighting may need small threshold changes.
+<sub>Percentage of the time each gesture was recognised, in the first guided test and in run 2. The first test already included an initial round of fixes.</sub>
 
-## Notebook
+The guided test prompts one gesture at a time and scores how often it is recognised, excluding the first second of each step. It also records highlight steadiness, part selection and accidental model changes. A step passes at 80% recognition or more, 10% false gestures or fewer on a relaxed hand, and 0.5 highlight changes per second or fewer. These limits were chosen for this project. Adding `?debug` to the URL opens the test.
 
-### Entry 1: record everything
-
-I recorded 78 seconds in Chrome trying every gesture while logging what the app detected ten times a second. The detected gesture changed 133 times, 64 of them lasting 0.2 s or less. Pinch fired for 14.5 s, mostly when I wasn't pinching; point registered for 0.2 s in total; peace never switched the model; and a one-frame dropout of my second hand made two-hand zoom jolt into one-hand rotate. Frame rate was fine (median 40 fps).
-
-### Entry 2: make each bug fail on purpose
-
-A script feeds synthetic hand poses through the gesture engine with no camera. Each problem from the recording became a test case before it was fixed, and 4 of them failed on the original code. It now runs 23 checks, including values measured from my hand.
-
-### Entry 3: ask for one gesture at a time
-
-An on-screen prompt asks for one gesture at a time and scores how often the app recognised it, ignoring the first second of each step while the hand changes pose.
-
-### Entry 4: my point and my pinch are the same shape
-
-Point and pinch kept failing, so I logged the finger measurements live. Pointing at the screen, the index finger points toward the camera and looks short; even MediaPipe's 3D hand squashes the depth, so my point and my pinch measured almost the same:
-
-| | Index extension (tip-to-wrist ÷ knuckle-to-wrist) | Thumb-to-index gap (hand sizes) |
-|---|---|---|
-| Pointing at the screen | 1.32 | 0.22 |
-| Pinching | 1.27 | 0.23 |
-
-No threshold separates those, so the gesture design changed instead: **point upward** and move your fingertip over a part.
-
-### Entry 5: a shaky fingertip
-
-Even with the gesture recognised, the highlighted part felt random: selection took the single nearest sample point, re-chosen every frame, and pinch searched again at a different spot. On the real scene with an 8 px wobble added to the cursor (an assumed figure):
-
-| Model | Highlight changes per second | Selection locks within 1 s |
-|---|---|---|
-| Jet engine | 1.46 → 0.05 | 83% → 99% |
-| Radial engine | 2.33 → 0.04 | 76% → 99% |
-| Sports car | 2.82 → 0.12 | 77% → 97% |
-| Brain | 1.98 → 0.02 | 77% → 99% |
-
-### Entry 6: build the test into the app
-
-The guided test is now part of the app. Add `?debug` to the URL, start the camera and click **Run test**: it prompts nine steps, then shows a pass or fail table with a **Copy results** button. Besides recognition it checks highlight steadiness, whether the part locked, whether pinch grabbed the aimed part, whether peace switched the model exactly once, and the median finger measurements for tuning. The pass marks (≥80% recognised, ≤10% false on a relaxed hand, ≤0.5 highlight changes per second) are my own suggested targets, not a standard.
-
-### Entry 7: my point turned into a peace sign
-
-Once the site was public I ran the guided test on it with a real webcam, alongside the [security checks](#your-camera-stays-yours). One run caught a new problem: while sweeping across the Earth model, a loosely raised middle finger turned my point into a peace sign, which jumped to the next model. Peace now only switches when the hand is held still (palm under 250 px/s for 0.15 s, about 0.4 s in all). The next live run passed all 9 steps, and the model only changed during the peace step.
-
-### Entry 8: one hand counted as two
-
-Using the live site normally, outside the test, gestures still dropped out: point and drag let go, and the model sometimes switched as my fingers changed. The cause was how hands were told apart. The app followed each hand by MediaPipe's "Left" or "Right" label, and MediaPipe often flips that label on one hand from frame to frame. Every flip made the app treat my hand as a new one:
-- its gesture restarted from nothing
-- the old hand lingered as a ghost second hand, which after a quarter of a second counted as two-hand zoom and dropped whatever I was pointing at or dragging
-- the peace sign re-armed, so the model could switch again
-
-Hands are now followed by where they are in the camera image, and the label is ignored. Four new offline checks feed one hand whose label flips every frame. They failed before the change and pass after it: the gesture holds, one hand is never counted as two, a pinch survives, and two hands keep their own identity. The next guided run passed all 9 steps.
-
-## Every full run, good and bad
+### All full runs
 
 | Run | Where, model | Steps passed | Notes |
 |---|---|---|---|
 | 1 | Local, jet engine | 8 of 9 | fast sweep lost tracking |
 | 2 | Local, jet engine | **9 of 9** | after the stray second-hand fix |
-| 3 | Local, Earth | 5 of 9 | I wasn't ready; open and aim started over 5 s late |
+| 3 | Local, Earth | 5 of 9 | open and aim started over 5 s late |
 | 4 | Local, Earth | 8 of 9 | pinch grabbed a neighbouring layer, which led to the "grab the locked part" fix |
 | 5 | Local, Earth | 8 of 9 | aim flickered on the closed globe (0.8/s) |
 | 6 | Live, sports car | 6 of 9 | open 65%, pinch grabbed a neighbouring part, relaxed hand 19% false |
@@ -92,57 +61,96 @@ Hands are now followed by where they are in the camera image, and the label is i
 | Move | 20% (label only; rotation worked) | ✅ 99% |
 | Point, sweeping across parts | 0% | ✅ 95% |
 | Point, holding on one part | 0% | ✅ 100%, locked, 0.4 highlight changes/s |
-| Pinch and drag | 0% | ✅ 97%, grabbed the part I aimed at |
+| Pinch and drag | 0% | ✅ 97%, grabbed the aimed part |
 | Relaxed hand (should be no gesture) | 25% false point | ✅ 5% false |
 | Peace | 100%, but switched model 6 times while held | ✅ 100%, exactly one switch |
 | Two hands | 84% | ✅ 83% |
 
 </details>
 
-## What I added: the inside of the Earth
+## Changes to the gesture engine
 
-The first geological model is a cutaway of the Earth, in its own **Earth science** group (key `5`). Open your hand and it comes apart like an onion: the mantle and core layers split into top and bottom halves, each showing its cross-section, while the crust breaks into pieces that fly outward.
+### Baseline recording
 
-| Layer | Depth | Notes shown in the app |
+A 78-second recording of every gesture was logged ten times a second. The detected gesture changed 133 times, and 64 of these detections lasted 0.2 s or less. Pinch was detected for 14.5 s, mostly in error, and point for 0.2 s in total. Peace never changed the model. The median frame rate was 40 fps, so speed was not the cause.
+
+Each problem was reproduced as an offline test with synthetic hand poses before it was corrected. The script now runs 23 checks, and four of the original cases failed on the original code.
+
+### Point and pinch
+
+A finger pointing at the camera appears short, and MediaPipe's 3D landmarks also compress the depth. The two gestures therefore had almost the same measurements:
+
+| | Index extension (tip-to-wrist ÷ knuckle-to-wrist) | Thumb-to-index gap (hand sizes) |
 |---|---|---|
-| Crust | surface to ~35 km (5–10 km under oceans, 30–70 km under continents) | broken into 8 pieces, a simple stand-in for tectonic plates |
-| Upper mantle | to 410 km | rigid top joins the crust as the lithosphere; the softer asthenosphere below lets plates move |
-| Transition zone | 410–660 km | minerals squeezed into denser forms that may hold large amounts of water |
-| Lower mantle | 660–2,890 km | over half of Earth's volume; hot, solid rock that creeps very slowly |
-| Outer core | 2,890–5,150 km | liquid iron and nickel whose flow generates the magnetic field |
-| Inner core | 5,150–6,371 km | solid iron and nickel at roughly 5,000–6,000 °C, kept solid by pressure |
+| Pointing at the screen | 1.32 | 0.22 |
+| Pinching | 1.27 | 0.23 |
 
-Layers below the crust are drawn to scale using standard reference depths (Dziewonski and Anderson, 1981). The crust is drawn about six times thicker than real so it can be seen, and its on-screen description says so.
+No threshold separates them. The pointing gesture was changed to an upward point, with the fingertip moved over a part.
 
-In the latest live test on this model, all 9 steps passed and pinch grabbed the layer I had aimed at. One limit: on the closed globe the crust surrounds everything, so it overlaps the inner layers. In one run the highlight flickered at 0.8 changes per second (against 0–0.4 on other models); in the latest run it held steady. Opening the model first avoids the overlap.
+### Part selection
 
-Next: a valley cross-section (rock layers, river deposits, channel) and a seabed or plate-boundary model.
+The original code selected the nearest sample point again in every frame. Selection now keeps the current part until another is clearly closer. Both versions were tested on the real scene with an assumed 8 px fingertip wobble:
 
-## Using it
+| Model | Highlight changes per second | Selection locks within 1 s |
+|---|---|---|
+| Jet engine | 1.46 → 0.05 | 83% → 99% |
+| Radial engine | 2.33 → 0.04 | 76% → 99% |
+| Sports car | 2.82 → 0.12 | 77% → 97% |
+| Brain | 1.98 → 0.02 | 77% → 99% |
 
-- **Open your hand** to pull the model apart; a fist puts it back together. The gold ring around your hand shows how far it is exploded.
-- **Move or twist your hand** to rotate and tilt the model.
-- **Point up** and move your fingertip over a part. The part lights up, its name appears next to your fingertip, and holding still locks it.
-- **Pinch** to grab the part you aimed at and drag it out; let go and it snaps back.
-- **Two hands** zoom; a **peace sign** jumps to the next model.
-- Mouse and keyboard do everything too, and the app still works without a camera.
+### Accidental model changes
 
-<img src="docs/media/models.webp" width="100%" alt="Tour of the five models: turbofan jet engine, radial aircraft engine, sports car, human brain and Earth's interior, each scattering into the next">
+In run 7, a raised middle finger during a sweep was classified as a peace sign and changed the model. Peace now requires a still hand (palm below 250 px/s for 0.15 s, about 0.4 s in total). Run 8 passed all nine steps, with no accidental change.
 
-<sub>Jet engine, radial engine, sports car and brain by Tuba Khan; Earth's Interior added in this fork.</sub>
+### Hand identity
+
+MediaPipe's left and right labels can swap between frames. The app used these labels to follow each hand, so one hand could be counted as two, which restarted gestures and triggered two-hand zoom. Hands are now followed by position. Four offline checks with a label that swaps every frame failed before the change and pass after it. Run 9 passed all nine steps.
+
+## Earth's Interior model
+
+The model is a cutaway of the Earth in an **Earth science** group (key `5`). When opened, the mantle and core layers split into halves that show their cross-sections, and the crust separates into eight pieces.
+
+| Layer | Depth | Description in the app |
+|---|---|---|
+| Crust | surface to about 35 km (5–10 km under oceans, 30–70 km under continents) | eight pieces, a simplified representation of tectonic plates |
+| Upper mantle | to 410 km | the rigid top forms the lithosphere with the crust, above the weaker asthenosphere |
+| Transition zone | 410–660 km | denser mineral forms that may hold large amounts of water (Pearson et al., 2014) |
+| Lower mantle | 660–2,890 km | over half of Earth's volume, solid rock that flows very slowly |
+| Outer core | 2,890–5,150 km | liquid iron and nickel, whose flow generates the magnetic field |
+| Inner core | 5,150–6,371 km | solid iron and nickel at roughly 5,000–6,000 °C (Anzellini et al., 2013) |
+
+Layers below the crust are drawn to scale from standard reference depths (Dziewonski and Anderson, 1981). The crust is drawn about six times thicker than its real thickness, which is stated in the app.
+
+On the closed globe, the crust overlaps the inner layers. The highlight changed 0.8 times per second in one run there, against 0 to 0.4 on other models. Opening the model removes the overlap.
+
+## Controls
+
+<img src="docs/media/models.webp" width="100%" alt="The five models: turbofan jet engine, radial aircraft engine, sports car, human brain and Earth's interior">
+
+<sub>Jet engine, radial engine, sports car and brain by Tuba Khan. Earth's Interior added in this fork.</sub>
+
+| Gesture | Effect |
+|---|---|
+| Open hand slowly | Opens the model. The white arc on the gold ring shows how far |
+| Close the hand, or fist | Closes the model |
+| Move or twist the hand | Rotates and tilts the model |
+| Point up | Highlights the part under the fingertip. Holding still locks it |
+| Pinch | Drags the highlighted part. Releasing returns it |
+| Two hands | Zoom |
+| Peace sign, held still for about 0.4 s | Next model |
+
+With a mouse, dragging rotates, scrolling zooms and clicking selects a part. `Space` opens or closes the model, `←` `→` or `1`–`5` change it, and `R` resets the view. The app also works without a camera.
 
 <details>
-<summary>The full app</summary>
+<summary>Full app</summary>
 
-<img src="docs/media/app.jpg" alt="The full app with the Turbofan Jet Engine exploded, labels on every part, the low-pressure turbine selected and its description in the side panel, and the model bar along the bottom">
+<img src="docs/media/app.jpg" alt="The app with the Turbofan Jet Engine open, labels on every part, the low-pressure turbine selected and its description in the side panel, and the model bar along the bottom">
 
 </details>
 
-Every frame, MediaPipe finds up to two hands and returns 21 landmarks for each. The gesture engine turns them into open, fist, point, pinch or peace, plus how open the hand is and where the fingertip is. Those drive the Three.js model.
+## Camera privacy
 
-## Your camera stays yours
-
-**Your camera video never leaves your device.** Hand tracking runs entirely inside your browser, and the site is locked down so that the browser itself blocks any attempt to send data anywhere else. These are the guarantees for the live site at [holohand-earth.vercel.app](https://holohand-earth.vercel.app), built from this repository:
+**Camera video never leaves the device.** Hand tracking runs in the browser, and the security headers block connections to other servers. This applies to [holohand-earth.vercel.app](https://holohand-earth.vercel.app), built from this repository.
 
 | Guarantee | How it is enforced |
 |---|---|
@@ -153,21 +161,19 @@ Every frame, MediaPipe finds up to two hands and returns 21 landmarks for each. 
 | **Other users cannot see or affect your session** | There is no server, account, database or shared state. Every visitor runs their own copy in their own browser, and nothing anyone does is sent anywhere or shown to anyone else. The only URL option read is `?debug`, and nothing from the URL is displayed. |
 | **The page cannot be hijacked by another site** | `frame-ancestors 'none'` and `X-Frame-Options: DENY` stop other sites embedding it to trick you into allowing the camera. HTTPS is enforced (HSTS). |
 
-**How it was checked.** I served the production build with these exact headers and ran the real tracking pipeline under them; it worked normally. I then tried, from inside the page, to upload data to an outside server and to load an outside "tracking pixel". The browser blocked both and logged a policy violation. After deploying, I repeated this on the live site, adding a WebSocket attempt: all three were blocked, and no request reached the outside server. I then ran the full guided test on the live site with a real webcam, three times. Over more than a minute of camera use each time, the page contacted only `holohand-earth.vercel.app` (6 requests, all loading its own files at start-up) and stored nothing. The headers are in [`vercel.json`](vercel.json).
+**Verification.** On the live site, an upload to an outside server, an outside image request and a WebSocket connection were attempted from inside the page. The browser blocked all three. The guided test was then run three times with a webcam. In more than a minute of camera use each time, the page contacted only `holohand-earth.vercel.app` (6 requests, all for its own files at start-up) and stored nothing. The headers are in [`vercel.json`](vercel.json), and the requests are visible in the browser's developer tools (F12, Network tab).
 
-**Check it yourself.** Open the browser's developer tools (F12), go to the Network tab and reload: every request goes to `holohand-earth.vercel.app`. Click the page request to see the `Content-Security-Policy` and `Permissions-Policy` response headers.
+**Limits.**
 
-**What this cannot cover.**
+- The host (Vercel) receives standard request details, such as IP address and browser type, when the page files load. It receives no camera data.
+- Malware or a malicious browser extension on the device can read what the browser shows.
+- A fork or copy hosted elsewhere may have different code or headers.
+- The camera stays on while the tab is open.
 
-- **Hosting:** like any website, the host (Vercel) receives standard request details such as your IP address and browser type when the page files load. It never receives camera data.
-- **Your device:** malware or a malicious browser extension on your own computer can see anything your browser shows. No website can protect against that.
-- **Other copies:** these guarantees apply to this repository and the site built from it. A fork or copy elsewhere may have changed the code or headers.
-- **Stopping the camera:** the camera stays on while the tab is open. To stop it, close the tab or switch it off from the camera icon in the address bar.
-
-## For the curious
+## Implementation
 
 <details>
-<summary>What changed in the code</summary>
+<summary>Code changes in this fork</summary>
 
 | File | Change |
 |---|---|
@@ -184,7 +190,7 @@ Every frame, MediaPipe finds up to two hands and returns 21 landmarks for each. 
 </details>
 
 <details>
-<summary>What was observed, measured or assumed</summary>
+<summary>Status and source of each value</summary>
 
 | Part | Status | Source |
 |---|---|---|
@@ -192,7 +198,7 @@ Every frame, MediaPipe finds up to two hands and returns 21 landmarks for each. 
 | Gesture recognition percentages | Measured live, one person and setup | this fork's `?debug` test |
 | Finger measurements for point and pinch | Measured live | this fork |
 | 8 px fingertip wobble in the selection test | **Assumed** | this fork |
-| Pass marks for the test mode | Chosen by me, not a standard | this fork |
+| Pass marks for the test mode | Chosen for this project | this fork |
 | Layer depths | Reported | Dziewonski and Anderson (1981) |
 | Crust thickness ranges | Reported, typical ranges | general geophysics references |
 | Crust thickness as drawn | **Display choice** (about 6× real) | this fork |
@@ -226,26 +232,10 @@ npm test         # offline gesture and selection checks
 
 Add `?debug` to the URL for the guided live test. The camera only works on `http://localhost` or `https`. The MediaPipe WASM engine and hand model are committed in `public/` and served by the site itself; the app never loads code or models from other sites.
 
-### Gestures
-
-| Gesture | Effect |
-|---|---|
-| Open hand slowly | Explode the model. The white arc on the gold ring shows how far. |
-| Close your hand / fist | Pull it back together |
-| Move or twist your hand | Rotate and tilt the model |
-| Point up (index finger) | Highlight the part under your fingertip; its name shows next to it. Hold still to lock it. |
-| Pinch | Grab the highlighted part, drag it out, release to snap it back |
-| Two hands | Move them apart or together to zoom |
-| Peace sign (hold still ~0.4 s) | Jump to the next model |
-
-### Mouse and keyboard
-
-Drag = rotate · scroll = zoom · click a part = inspect it · `Space` = explode / assemble · `←` `→` or `1`–`5` = switch model · `R` = reset view. Sliders in the left panel control the explosion and its intensity; the top-right buttons toggle camera background, hand skeleton, labels and fullscreen.
-
 ### Tips
 
-- Even light and a plain background help. Keep your hand 40–80 cm from the camera, palm facing it.
-- Open and close your hand slowly. The peace sign needs a short, still hold so it does not trigger by accident.
+- Even light and a plain background improve tracking. The best distance is 40–80 cm, with the palm facing the camera.
+- The hand should open and close slowly.
 
 ### Code layout
 
@@ -268,8 +258,10 @@ To add a model, write a `build()` that returns parts (`P(name, description, colo
 
 </details>
 
+## References
+
 <details>
-<summary>References</summary>
+<summary><b>Papers, data and software</b></summary>
 
 - Anzellini, S., Dewaele, A., Mezouar, M., Loubeyre, P. and Morard, G. (2013) 'Melting of iron at Earth's inner core boundary based on fast X-ray diffraction', *Science*, 340(6131), pp. 464–466. doi:10.1126/science.1233485.
 - Dziewonski, A.M. and Anderson, D.L. (1981) 'Preliminary reference Earth model', *Physics of the Earth and Planetary Interiors*, 25(4), pp. 297–356. doi:10.1016/0031-9201(81)90046-7.
@@ -281,4 +273,4 @@ To add a model, write a `build()` that returns parts (`P(name, description, colo
 
 ## Credit and licence
 
-Original project: [tubakhxn/HoloHand-Gesture-Agent-3D](https://github.com/tubakhxn/HoloHand-Gesture-Agent-3D) by Tuba Khan, MIT licence; her copyright notice is kept in [LICENSE](LICENSE). The testing, fixes, test mode and Earth's Interior model in this fork are by Ibaad Sidik, under the same MIT licence. The animations and images in `docs/media/` are screen recordings and charts of this project.
+Original project: [tubakhxn/HoloHand-Gesture-Agent-3D](https://github.com/tubakhxn/HoloHand-Gesture-Agent-3D) by Tuba Khan, MIT licence. The original copyright notice is kept in [LICENSE](LICENSE). The testing, fixes, test mode and Earth's Interior model in this fork are by Ibaad Sidik, under the same MIT licence. The animations and images in `docs/media/` are screen recordings and charts of this project.
