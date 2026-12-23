@@ -261,6 +261,7 @@ function control(t, dt) {
   scene.holdVel = true;
   scene.idle = 0;
   const g = h.gesture;
+  scene.setPointer(g === 'POINT' ? { x: h.tip.x * W, y: h.tip.y * H } : null);
   const palmPx = { x: h.palm.x * W, y: h.palm.y * H };
 
   if (g === 'OPEN' || g === 'FIST' || g === 'NONE') {
@@ -334,6 +335,7 @@ addEventListener('pointerdown', (e) => {
   mouseStart = mouseLast = { x: e.clientX, y: e.clientY };
 });
 addEventListener('pointermove', (e) => {
+  scene.setPointer(onUi(e) || draggingMouse ? null : { x: e.clientX, y: e.clientY });
   if (!draggingMouse) return;
   scene.holdVel = true;
   scene.rotateBy((e.clientX - mouseLast.x) * 0.006, (e.clientY - mouseLast.y) * 0.004, 1 / 60);
@@ -349,6 +351,7 @@ addEventListener('pointerup', (e) => {
     showPart(scene.sel);
   }
 });
+document.documentElement.addEventListener('pointerleave', () => scene.setPointer(null));
 addEventListener('wheel', (e) => {
   if (onUi(e)) return;
   scene.zoomBy(Math.exp(-e.deltaY * 0.0012));

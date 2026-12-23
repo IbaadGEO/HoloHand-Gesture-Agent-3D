@@ -4,6 +4,7 @@ import { clamp, damp } from './utils.js';
 const MAXP = 24; // max parts per model (must match the shader array size)
 const CAM_Z = 9.5;
 const FOV = 38;
+const STILL = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 const FIT = 2.7; // exploded radius in world units
 
 const VERT = /* glsl */ `
@@ -20,6 +21,8 @@ uniform float uScatter;
 uniform float uHi;
 uniform float uSel;
 uniform vec3 uOff[${MAXP}];
+uniform vec3 uPtr; // pointer in clip space, z = strength
+uniform float uAspect;
 varying vec3 vColor;
 varying float vA;
 void main() {
@@ -36,6 +39,10 @@ void main() {
   vColor = mix(aColor * tw, vec3(1.0), 0.45 * boost);
   vA = (0.9 - 0.9 * uScatter) * (1.0 + 0.2 * boost);
   gl_Position = projectionMatrix * mv;
+  // particles part around the pointer and close behind it; the highlighted part stays whole so it can be read
+  vec2 away = (gl_Position.xy / gl_Position.w - uPtr.xy) * vec2(uAspect, 1.0);
+  float near = uPtr.z * (1.0 - boost) * smoothstep(0.3, 0.0, length(away));
+  gl_Position.xy += (normalize(away + 1e-5) * (0.10 + 0.10 * aSeed) + 0.05 * aRand.xy) * near / vec2(uAspect, 1.0) * gl_Position.w;
 }`;
 
 const FRAG = /* glsl */ `
@@ -84,6 +91,8 @@ export class HoloScene {
       uPR: { value: 1 },
       uScatter: { value: 1 },
       uHi: { value: -1 },
+      uPtr: { value: new THREE.Vector3() },
+      uAspect: { value: 1 },
       uSel: { value: -1 },
       uOff: { value: Array.from({ length: MAXP }, () => new THREE.Vector3()) },
     };
@@ -137,6 +146,7 @@ export class HoloScene {
     this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
     this.renderer.setSize(W, H, false);
     this.camera.aspect = W / H;
+    this.uniforms.uAspect.value = W / H;
     this.camera.updateProjectionMatrix();
     this.uniforms.uPR.value = this.renderer.getPixelRatio();
     const unitsPerPx = (2 * Math.tan((FOV * Math.PI) / 360) * CAM_Z) / H;
@@ -260,6 +270,10 @@ export class HoloScene {
     this.hover = i;
     this.uniforms.uHi.value = i;
   }
+  /** Where the pointer or fingertip is (px), or null when there is none. */
+  setPointer(p) {
+    this.ptr = STILL ? null : p;
+  }
   setSel(i) {
     this.sel = i;
     this.uniforms.uSel.value = i;
@@ -374,6 +388,15 @@ export class HoloScene {
       const grabbed = this.offT[i].lengthSq() > 1e-6;
       off[i].lerp(this.offT[i], 1 - Math.exp(-(grabbed ? 16 : 4) * dt));
     }
+
+    const ptr = this.uniforms.uPtr.value;
+    if (this.ptr) {
+      const x = (this.ptr.x / this.W) * 2 - 1, y = 1 - (this.ptr.y / this.H) * 2;
+      if (ptr.z < 0.02) ptr.set(x, y, ptr.z); // start where the pointer enters, not where it last left
+      ptr.x = damp(ptr.x, x, 10, dt);
+      ptr.y = damp(ptr.y, y, 10, dt);
+    }
+    ptr.z = damp(ptr.z, this.ptr ? 1 : 0, 5, dt);
 
     this.uniforms.uExplode.value = this.explode * this.intensity;
     this.uniforms.uTime.value = t;
